@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeLog Pro — Trading Journal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">⚡</div>
+    <span class="logo-text">TradeLog<span class="logo-accent">Pro</span></span>
+  </div>
+
+  <div class="account-switcher" id="account-switcher" onclick="toggleAccountMenu()">
+    <div class="acc-avatar" id="nav-acc-avatar">?</div>
+    <div class="acc-info">
+      <div class="acc-name" id="nav-acc-name">No Account</div>
+      <div class="acc-type" id="nav-acc-type">Select account</div>
+    </div>
+    <div class="acc-chevron">⌄</div>
+  </div>
+
+  <nav class="nav-menu">
+    <a class="nav-item active" data-page="dashboard" onclick="navigate('dashboard')">
+      <span class="nav-icon">◈</span> Dashboard
+    </a>
+    <a class="nav-item" data-page="journal" onclick="navigate('journal')">
+      <span class="nav-icon">◉</span> Journal
+    </a>
+    <a class="nav-item" data-page="calendar" onclick="navigate('calendar')">
+      <span class="nav-icon">◫</span> Calendar
+    </a>
+    <a class="nav-item" data-page="analytics" onclick="navigate('analytics')">
+      <span class="nav-icon">◬</span> Analytics
+    </a>
+    <a class="nav-item" data-page="accounts" onclick="navigate('accounts')">
+      <span class="nav-icon">◱</span> Accounts
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <button class="btn-ghost" onclick="exportData()">↑ Export</button>
+    <label class="btn-ghost" style="cursor:pointer">↓ Import<input type="file" accept=".json" onchange="importData(event)" style="display:none"></label>
+  </div>
+</aside>
+
+<!-- MOBILE TOPBAR -->
+<div class="topbar" id="topbar">
+  <button class="hamburger" onclick="toggleSidebar()">☰</button>
+  <span class="logo-text" style="font-size:16px">TradeLog<span class="logo-accent">Pro</span></span>
+  <div></div>
+</div>
+
+<!-- MAIN CONTENT -->
+<main class="main" id="main">
+
+  <!-- ===== DASHBOARD ===== -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-sub" id="dash-account-label">Select an account to get started</p>
+      </div>
+      <button class="btn-primary" onclick="navigate('journal');setTimeout(()=>openTradeModal(),100)">+ New Trade</button>
+    </div>
+
+    <div class="stats-grid" id="dash-stats"></div>
+
+    <div class="charts-row">
+      <div class="card chart-card wide">
+        <div class="card-header"><span class="card-title">Equity Curve</span><div class="card-badge" id="equity-change"></div></div>
+        <canvas id="equityChart" height="110"></canvas>
+      </div>
+      <div class="card chart-card">
+        <div class="card-header"><span class="card-title">Win / Loss</span></div>
+        <canvas id="winLossChart" height="160"></canvas>
+      </div>
+    </div>
+
+    <div class="card chart-card" style="margin-top:20px">
+      <div class="card-header"><span class="card-title">Monthly Performance</span></div>
+      <canvas id="monthlyChart" height="90"></canvas>
+    </div>
+
+    <div class="streaks-row" id="streaks-row"></div>
+  </div>
+
+  <!-- ===== JOURNAL ===== -->
+  <div class="page" id="page-journal">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Journal</h1>
+        <p class="page-sub">All your trades in one place</p>
+      </div>
+      <button class="btn-primary" onclick="openTradeModal()">+ New Trade</button>
+    </div>
+
+    <div class="filters-bar">
+      <input class="search-input" type="text" placeholder="🔍  Search pair, setup, notes..." id="search-input" oninput="renderJournal()">
+      <select class="filter-select" id="filter-result" onchange="renderJournal()">
+        <option value="">All Results</option>
+        <option value="Win">Win</option>
+        <option value="Loss">Loss</option>
+        <option value="BE">Break Even</option>
+      </select>
+      <select class="filter-select" id="filter-session" onchange="renderJournal()">
+        <option value="">All Sessions</option>
+        <option value="London">London</option>
+        <option value="New York">New York</option>
+        <option value="Asia">Asia</option>
+      </select>
+      <select class="filter-select" id="filter-sort" onchange="renderJournal()">
+        <option value="date-desc">Newest First</option>
+        <option value="date-asc">Oldest First</option>
+        <option value="pnl-desc">Highest P&L</option>
+        <option value="pnl-asc">Lowest P&L</option>
+      </select>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="table-wrap">
+        <table class="trades-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Pair</th>
+              <th>Dir</th>
+              <th>Session</th>
+              <th>Entry</th>
+              <th>SL</th>
+              <th>TP</th>
+              <th>Lot</th>
+              <th>Risk%</th>
+              <th>R:R</th>
+              <th>Result</th>
+              <th>P&L</th>
+              <th>Setup</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="journal-tbody"></tbody>
+        </table>
+        <div class="empty-state" id="journal-empty">
+          <div class="empty-icon">◈</div>
+          <p>No trades yet. Add your first trade!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== CALENDAR ===== -->
+  <div class="page" id="page-calendar">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Calendar</h1>
+        <p class="page-sub">Daily performance overview</p>
+      </div>
+      <div class="cal-nav-btns">
+        <button class="btn-ghost" onclick="calPrev()">← Prev</button>
+        <span class="cal-month-label" id="cal-month-label"></span>
+        <button class="btn-ghost" onclick="calNext()">Next →</button>
+      </div>
+    </div>
+    <div class="card" style="padding:24px">
+      <div class="cal-weekdays">
+        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+  </div>
+
+  <!-- ===== ANALYTICS ===== -->
+  <div class="page" id="page-analytics">
+    <div class="page-header">
+      <h1 class="page-title">Analytics</h1>
+      <p class="page-sub">Deep dive into your performance</p>
+    </div>
+
+    <div class="analytics-grid">
+      <div class="card chart-card">
+        <div class="card-header"><span class="card-title">By Pair</span></div>
+        <canvas id="pairChart" height="200"></canvas>
+      </div>
+      <div class="card chart-card">
+        <div class="card-header"><span class="card-title">By Session</span></div>
+        <canvas id="sessionChart" height="200"></canvas>
+      </div>
+      <div class="card chart-card">
+        <div class="card-header"><span class="card-title">By Weekday</span></div>
+        <canvas id="weekdayChart" height="200"></canvas>
+      </div>
+      <div class="card chart-card">
+        <div class="card-header"><span class="card-title">By Setup Tag</span></div>
+        <canvas id="setupChart" height="200"></canvas>
+      </div>
+    </div>
+
+    <div class="stats-grid" id="analytics-stats" style="margin-top:20px"></div>
+  </div>
+
+  <!-- ===== ACCOUNTS ===== -->
+  <div class="page" id="page-accounts">
+    <div class="page-header">
+      <h1 class="page-title">Accounts</h1>
+      <button class="btn-primary" onclick="openAccountModal()">+ New Account</button>
+    </div>
+    <div class="accounts-grid" id="accounts-grid"></div>
+  </div>
+
+</main>
+
+<!-- ===== ACCOUNT DROPDOWN ===== -->
+<div class="account-menu" id="account-menu">
+  <div class="account-menu-list" id="account-menu-list"></div>
+  <button class="acc-menu-add" onclick="closeAccountMenu();openAccountModal()">+ Add Account</button>
+</div>
+
+<!-- ===== TRADE MODAL ===== -->
+<div class="modal-overlay" id="trade-modal-overlay" onclick="closeTradeModal(event)">
+  <div class="modal" id="trade-modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="trade-modal-title">New Trade</h2>
+      <button class="modal-close" onclick="closeTradeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="f-date" class="form-input">
+        </div>
+        <div class="form-group">
+          <label>Pair / Symbol</label>
+          <input type="text" id="f-pair" class="form-input" placeholder="XAUUSD">
+        </div>
+        <div class="form-group">
+          <label>Direction</label>
+          <select id="f-direction" class="form-input">
+            <option value="BUY">BUY</option>
+            <option value="SELL">SELL</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Session</label>
+          <select id="f-session" class="form-input">
+            <option value="London">London</option>
+            <option value="New York">New York</option>
+            <option value="Asia">Asia</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Entry Price</label>
+          <input type="number" id="f-entry" class="form-input" placeholder="1.08500" step="0.00001">
+        </div>
+        <div class="form-group">
+          <label>Stop Loss</label>
+          <input type="number" id="f-sl" class="form-input" placeholder="1.08200" step="0.00001">
+        </div>
+        <div class="form-group">
+          <label>Take Profit</label>
+          <input type="number" id="f-tp" class="form-input" placeholder="1.09100" step="0.00001">
+        </div>
+        <div class="form-group">
+          <label>Lot Size</label>
+          <input type="number" id="f-lot" class="form-input" placeholder="0.10" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Risk %</label>
+          <input type="number" id="f-risk" class="form-input" placeholder="1.0" step="0.1">
+        </div>
+        <div class="form-group">
+          <label>R:R Ratio</label>
+          <input type="number" id="f-rr" class="form-input" placeholder="2.0" step="0.1">
+        </div>
+        <div class="form-group">
+          <label>Result</label>
+          <select id="f-result" class="form-input">
+            <option value="Win">Win</option>
+            <option value="Loss">Loss</option>
+            <option value="BE">Break Even</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Profit / Loss ($)</label>
+          <input type="number" id="f-pnl" class="form-input" placeholder="150.00" step="0.01">
+        </div>
+        <div class="form-group full">
+          <label>Setup Tags</label>
+          <div class="tags-row" id="tags-row">
+            <button class="tag-btn" onclick="toggleTag(this,'Liquidity Sweep')">Liquidity Sweep</button>
+            <button class="tag-btn" onclick="toggleTag(this,'Breakout')">Breakout</button>
+            <button class="tag-btn" onclick="toggleTag(this,'Pullback')">Pullback</button>
+            <button class="tag-btn" onclick="toggleTag(this,'Reversal')">Reversal</button>
+            <button class="tag-btn" onclick="toggleTag(this,'Order Block')">Order Block</button>
+            <button class="tag-btn" onclick="toggleTag(this,'FVG')">FVG</button>
+            <button class="tag-btn" onclick="toggleTag(this,'Trend Follow')">Trend Follow</button>
+            <button class="tag-btn" onclick="toggleTag(this,'Range')">Range</button>
+          </div>
+        </div>
+        <div class="form-group full">
+          <label>Notes</label>
+          <textarea id="f-notes" class="form-input" rows="3" placeholder="Why did you take this trade? What did you see?"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Screenshots</label>
+          <div class="upload-zone" onclick="document.getElementById('f-images').click()">
+            <div class="upload-icon">📷</div>
+            <div class="upload-text">Click to upload chart screenshots</div>
+            <div class="upload-sub">PNG, JPG, WEBP — multiple files supported</div>
+          </div>
+          <input type="file" id="f-images" accept="image/*" multiple style="display:none" onchange="handleImages(this)">
+          <div class="screenshots-preview" id="screenshots-preview"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeTradeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveTrade()">Save Trade</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ACCOUNT MODAL ===== -->
+<div class="modal-overlay" id="acc-modal-overlay" onclick="closeAccountModal(event)">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <h2 class="modal-title" id="acc-modal-title">New Account</h2>
+      <button class="modal-close" onclick="closeAccountModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Account Name</label>
+          <input type="text" id="acc-name" class="form-input" placeholder="My Funded Account">
+        </div>
+        <div class="form-group">
+          <label>Broker</label>
+          <input type="text" id="acc-broker" class="form-input" placeholder="FTMO, Pepperstone...">
+        </div>
+        <div class="form-group">
+          <label>Account Type</label>
+          <select id="acc-type" class="form-input">
+            <option value="live">Live</option>
+            <option value="demo">Demo</option>
+            <option value="funded">Funded</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Starting Balance ($)</label>
+          <input type="number" id="acc-balance" class="form-input" placeholder="10000">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeAccountModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveAccount()">Save Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== IMAGE LIGHTBOX ===== -->
+<div class="modal-overlay" id="lightbox" onclick="closeLightbox()">
+  <div style="position:relative;max-width:90vw;max-height:90vh">
+    <img id="lightbox-img" style="max-width:90vw;max-height:90vh;border-radius:12px;display:block">
+    <button onclick="closeLightbox()" style="position:absolute;top:-16px;right:-16px;background:#ff4757;border:none;color:#fff;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:16px">✕</button>
+  </div>
+</div>
+
+<!-- ===== DAY MODAL ===== -->
+<div class="modal-overlay" id="day-modal-overlay" onclick="closeDayModal(event)">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-header">
+      <h2 class="modal-title" id="day-modal-title">Trades</h2>
+      <button class="modal-close" onclick="closeDayModal()">✕</button>
+    </div>
+    <div class="modal-body" id="day-modal-body"></div>
+  </div>
+</div>
+
+<!-- ===== TOAST ===== -->
+<div class="toast" id="toast"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
